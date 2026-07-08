@@ -1,0 +1,18 @@
+## .NET
+bin/
+obj/
+*.user
+
+## SQLite runtime data
+*.db
+*.db-shm
+*.db-wal
+
+## IDE
+.vs/
+.vscode/
+*.suo
+
+## OS
+.DS_Store
+Thumbs.db
