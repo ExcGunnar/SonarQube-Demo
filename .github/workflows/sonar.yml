@@ -115,46 +115,50 @@ jobs:
   # Commented out until Section 4 of the pipeline session (needs a
   # SonarCloud org/project + SONAR_TOKEN_CLOUD secret).
   #
-  # sonar-cloud:
-  #   runs-on: ubuntu-latest
-  #   needs: test
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #       with:
-  #         fetch-depth: 0
-  #
-  #     - name: Setup .NET 9
-  #       uses: actions/setup-dotnet@v4
-  #       with:
-  #         dotnet-version: "9.0.x"
-  #
-  #     - name: Setup Java 17 (required by SonarScanner)
-  #       uses: actions/setup-java@v4
-  #       with:
-  #         distribution: "temurin"
-  #         java-version: "17"
-  #
-  #     - name: Install SonarScanner
-  #       run: dotnet tool install --global dotnet-sonarscanner
-  #
-  #     - name: Download coverage
-  #       uses: actions/download-artifact@v4
-  #       with:
-  #         name: coverage
-  #         path: ./coverage
-  #
-  #     - name: SonarScanner begin
-  #       run: |
-  #         dotnet sonarscanner begin \
-  #           /k:"gunnarhumphrey_sonardemo" \
-  #           /o:"gunnarhumphrey" \
-  #           /d:sonar.host.url="https://sonarcloud.io" \
-  #           /d:sonar.token="${{ secrets.SONAR_TOKEN_CLOUD }}" \
-  #           /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
-  #           /d:sonar.qualitygate.wait=true
-  #
-  #     - name: Build (scanner must observe the build)
-  #       run: dotnet build SonarDemo.sln -c Release
-  #
-  #     - name: SonarScanner end
-  #       run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN_CLOUD }}"
+  sonar-cloud:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+  
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+  
+      - name: Setup Java 17 (required by SonarScanner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+  
+      - name: Install SonarScanner
+        run: dotnet tool install --global dotnet-sonarscanner
+  
+      - name: Download coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage
+          path: ./coverage
+  
+      - name: SonarScanner begin
+        env:
+          SONAR_TOKEN_CLOUD: ${{ secrets.SONAR_TOKEN_CLOUD }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"ExcGunnar_SonarQube-Demo" \
+            /o:"excgunnar" \
+            /d:sonar.host.url="https://sonarcloud.io" \
+            /d:sonar.token="$SONAR_TOKEN_CLOUD" \
+            /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
+            /d:sonar.qualitygate.wait=true
+  
+      - name: Build (scanner must observe the build)
+        run: dotnet build SonarDemo.sln -c Release
+  
+      - name: SonarScanner end
+        env:
+          SONAR_TOKEN_CLOUD: ${{ secrets.SONAR_TOKEN_CLOUD }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN_CLOUD"
