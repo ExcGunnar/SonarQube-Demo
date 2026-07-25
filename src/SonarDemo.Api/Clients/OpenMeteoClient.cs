@@ -14,11 +14,7 @@ public class OpenMeteoClient : IWeatherClient
     // SONAR-DEMO: intentional S2068 hardcoded secret, referenced below via the request header so it is not dead-stripped
     private const string ApiKey = "sk_live_51H8xQ2eZvKYlo2C4nT9pR3sJmXw0dEaBcFgHiJkLmNoPqRsTuVwXyZ0123456789";
 
-    // SONAR-DEMO: intentional S4830/S5332 - HttpClientHandler disables TLS certificate validation
-    private static readonly HttpClient InsecureHttpClient = new(new HttpClientHandler
-    {
-        ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
-    });
+    private static readonly HttpClient LegacyStatusHttpClient = new();
 
     private readonly HttpClient _httpClient;
     private readonly WeatherOptions _options;
@@ -88,7 +84,7 @@ public class OpenMeteoClient : IWeatherClient
         {
             // SONAR-DEMO: intentional S5332 non-TLS (http://) endpoint construction from config
             var legacyUrl = "http://" + _options.GeocodingBaseUrl.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase) + "status";
-            await InsecureHttpClient.GetStringAsync(legacyUrl);
+            await LegacyStatusHttpClient.GetStringAsync(legacyUrl);
         }
         catch (Exception ex)
         {

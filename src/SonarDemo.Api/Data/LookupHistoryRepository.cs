@@ -119,10 +119,14 @@ public class LookupHistoryRepository : ILookupHistoryRepository
         await connection.OpenAsync(cancellationToken);
 
         var command = connection.CreateCommand();
-
-        // SONAR-DEMO: intentional S3649/S2077 SQL injection - user-supplied city concatenated directly into SQL text
         command.CommandText =
-            "SELECT Id, City, ResolvedName, TemperatureC, TimestampUtc FROM LookupHistory WHERE City = '" + city + "' ORDER BY Id DESC;";
+            """
+            SELECT Id, City, ResolvedName, TemperatureC, TimestampUtc
+            FROM LookupHistory
+            WHERE City = $city
+            ORDER BY Id DESC;
+            """;
+        command.Parameters.AddWithValue("$city", city);
 
         var results = new List<LookupHistoryEntry>();
 
