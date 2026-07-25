@@ -24,3 +24,9 @@ SE_docs/
 
 ## Coverage
 coverage/
+
+# CI/CD
+deploy/
+
+## Local Claude Code tooling config
+.claude/

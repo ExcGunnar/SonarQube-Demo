@@ -48,7 +48,7 @@ jobs:
       - name: Test with coverage
         run: |
           dotnet test SonarDemo.sln -c Release \
-            --collect:"XPlat Code Coverage" \
+            --collect:"XPlat Code Coverage;Format=opencover,cobertura" \
             --results-directory ./coverage \
             --logger "junit;LogFilePath=./coverage/junit.xml"
 
@@ -63,52 +63,53 @@ jobs:
           retention-days: 1
 
   # ---------- JOB 3: scan against self-hosted SonarQube Server ----------
-  # Commented out until Section 3 of the pipeline session (needs a running
-  # SonarQube Server + SONAR_TOKEN_SERVER / SONAR_HOST_URL_SERVER secrets).
-  #
-  # sonar-server:
-  #   runs-on: ubuntu-latest
-  #   needs: test
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #       with:
-  #         fetch-depth: 0
-  #
-  #     - name: Setup .NET 9
-  #       uses: actions/setup-dotnet@v4
-  #       with:
-  #         dotnet-version: "9.0.x"
-  #
-  #     - name: Setup Java 17 (required by SonarScanner)
-  #       uses: actions/setup-java@v4
-  #       with:
-  #         distribution: "temurin"
-  #         java-version: "17"
-  #
-  #     - name: Install SonarScanner
-  #       run: dotnet tool install --global dotnet-sonarscanner
-  #
-  #     - name: Download coverage
-  #       uses: actions/download-artifact@v4
-  #       with:
-  #         name: coverage
-  #         path: ./coverage
-  #
-  #     - name: SonarScanner begin
-  #       run: |
-  #         dotnet sonarscanner begin \
-  #           /k:"sonardemo-server" \
-  #           /d:sonar.host.url="${{ secrets.SONAR_HOST_URL_SERVER }}" \
-  #           /d:sonar.token="${{ secrets.SONAR_TOKEN_SERVER }}" \
-  #           /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
-  #           /d:sonar.cs.vscoveragexml.reportsPaths="coverage/**/coverage.cobertura.xml" \
-  #           /d:sonar.qualitygate.wait=true
-  #
-  #     - name: Build (scanner must observe the build)
-  #       run: dotnet build SonarDemo.sln -c Release
-  #
-  #     - name: SonarScanner end
-  #       run: dotnet sonarscanner end /d:sonar.token="${{ secrets.SONAR_TOKEN_SERVER }}"
+  sonar-server:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 9
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Setup Java 17 (required by SonarScanner)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install SonarScanner
+        run: dotnet tool install --global dotnet-sonarscanner
+
+      - name: Download coverage
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage
+          path: ./coverage
+
+      - name: SonarScanner begin
+        env:
+          SONAR_HOST_URL_SERVER: ${{ secrets.SONAR_HOST_URL_SERVER }}
+          SONAR_TOKEN_SERVER: ${{ secrets.SONAR_TOKEN_SERVER }}
+        run: |
+          dotnet sonarscanner begin \
+            /k:"sonardemo-server" \
+            /d:sonar.host.url="$SONAR_HOST_URL_SERVER" \
+            /d:sonar.token="$SONAR_TOKEN_SERVER" \
+            /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
+            /d:sonar.qualitygate.wait=true
+
+      - name: Build (scanner must observe the build)
+        run: dotnet build SonarDemo.sln -c Release
+
+      - name: SonarScanner end
+        env:
+          SONAR_TOKEN_SERVER: ${{ secrets.SONAR_TOKEN_SERVER }}
+        run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN_SERVER"
 
   # ---------- JOB 4: scan against SonarCloud ----------
   # Commented out until Section 4 of the pipeline session (needs a
@@ -150,7 +151,6 @@ jobs:
   #           /d:sonar.host.url="https://sonarcloud.io" \
   #           /d:sonar.token="${{ secrets.SONAR_TOKEN_CLOUD }}" \
   #           /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
-  #           /d:sonar.cs.vscoveragexml.reportsPaths="coverage/**/coverage.cobertura.xml" \
   #           /d:sonar.qualitygate.wait=true
   #
   #     - name: Build (scanner must observe the build)
