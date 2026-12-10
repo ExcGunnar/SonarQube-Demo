@@ -64,36 +64,49 @@ jobs:
 
   # ---------- JOB 3: scan against self-hosted SonarQube Server ----------
   sonar-server:
-    runs-on: ubuntu-latest
-    needs: test
+    runs-on: ubuntu-latest   # GitHub-hosted Linux runner
+    needs: test              # wait for the test job (it produces the coverage artifact); runs in parallel with sonar-cloud
+    # Copy secrets into env vars so the shell reads $VAR instead of having the secret pasted into the script text.
+    # Safer (no shell injection) and GitHub masks the values in logs.
     env:
-      SONAR_HOST_URL_SERVER: ${{ secrets.SONAR_HOST_URL_SERVER }}
-      SONAR_TOKEN_SERVER: ${{ secrets.SONAR_TOKEN_SERVER }}
+      SONAR_HOST_URL_SERVER: ${{ secrets.SONAR_HOST_URL_SERVER }}  # URL of your SonarQube Server; must be reachable from GitHub's runners (not localhost)
+      SONAR_TOKEN_SERVER: ${{ secrets.SONAR_TOKEN_SERVER }}        # project analysis token generated in the SonarQube UI
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # full git history (not a shallow clone): Sonar needs it for blame, new-code detection and PR/branch comparison
 
       - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: "9.0.x"   # SDK needed to build the solution
 
       - name: Setup Java 17 (required by SonarScanner)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "17"   # the scanner's analysis engine runs on Java, even for C# projects
 
       - name: Install SonarScanner
-        run: dotnet tool install --global dotnet-sonarscanner
+        run: dotnet tool install --global dotnet-sonarscanner   # wrapper that provides the begin/end commands
 
       - name: Download coverage
         uses: actions/download-artifact@v4
         with:
-          name: coverage
-          path: ./coverage
+          name: coverage      # artifact uploaded by the test job
+          path: ./coverage    # restore it here so the reportsPaths glob below can find it
 
+      # Flags for "begin" (the .NET scanner uses / flags). Not inline below because comments
+      # between \-continued lines would break the shell command.
+      #   /k:  project Key, the unique project id in Sonar. Must match the project in the Sonar UI.
+      #   /d:  Define, sets any Sonar property (all the lines below are /d: properties).
+      #   sonar.host.url         where to send results. From the secret above.
+      #   sonar.token            auth token authorizing the upload.
+      #   sonar.cs.opencover.reportsPaths   glob to the C# coverage report(s); ** matches the GUID folder dotnet test creates.
+      #                          Without it coverage shows 0%. Works because the test job emits Format=opencover.
+      #   sonar.qualitygate.wait=true   make the "end" step block until Sonar computes the quality gate and exit non-zero
+      #                          if it fails, turning the job red. Without it the job is green once the upload succeeds.
+      #                          Default timeout 300s (sonar.qualitygate.timeout).
       - name: SonarScanner begin
         run: |
           dotnet sonarscanner begin \
@@ -103,43 +116,59 @@ jobs:
             /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true
 
+      # After "begin", the scanner hooks into MSBuild and observes this compile (Roslyn analyzer results,
+      # source mappings). That's why we build again here; the earlier build job wasn't being observed.
       - name: Build (scanner must observe the build)
         run: dotnet build SonarDemo.sln -c Release
 
+      # Stops the hook, uploads the collected data, and (with wait=true) waits for the quality gate.
+      # The token must be passed again: begin and end are separate processes and "end" doesn't remember it.
       - name: SonarScanner end
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN_SERVER"
 
   # ---------- JOB 4: scan against SonarCloud ----------
   sonar-cloud:
-    runs-on: ubuntu-latest
-    needs: test
+    runs-on: ubuntu-latest   # GitHub-hosted Linux runner
+    needs: test              # wait for the test job; runs in parallel with sonar-server
     env:
-      SONAR_TOKEN_CLOUD: ${{ secrets.SONAR_TOKEN_CLOUD }}
+      SONAR_TOKEN_CLOUD: ${{ secrets.SONAR_TOKEN_CLOUD }}  # SonarCloud token; no host URL secret needed, SonarCloud's URL is fixed
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # full git history (not a shallow clone): Sonar needs it for blame, new-code detection and PR/branch comparison
 
       - name: Setup .NET 9
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "9.0.x"
+          dotnet-version: "9.0.x"   # SDK needed to build the solution
 
       - name: Setup Java 17 (required by SonarScanner)
         uses: actions/setup-java@v4
         with:
           distribution: "temurin"
-          java-version: "17"
+          java-version: "17"   # the scanner's analysis engine runs on Java, even for C# projects
 
       - name: Install SonarScanner
-        run: dotnet tool install --global dotnet-sonarscanner
+        run: dotnet tool install --global dotnet-sonarscanner   # wrapper that provides the begin/end commands
 
       - name: Download coverage
         uses: actions/download-artifact@v4
         with:
-          name: coverage
-          path: ./coverage
+          name: coverage      # artifact uploaded by the test job
+          path: ./coverage    # restore it here so the reportsPaths glob below can find it
 
+      # Flags for "begin" (the .NET scanner uses / flags). Not inline below because comments
+      # between \-continued lines would break the shell command.
+      #   /k:  project Key, the unique project id in Sonar. Must match the project in the Sonar UI.
+      #   /o:  Organization key. SonarCloud only (projects live under an org); SonarQube Server has no orgs, so the server job omits it.
+      #   /d:  Define, sets any Sonar property (all the lines below are /d: properties).
+      #   sonar.host.url         where to send results. SonarCloud is always https://sonarcloud.io.
+      #   sonar.token            auth token authorizing the upload.
+      #   sonar.cs.opencover.reportsPaths   glob to the C# coverage report(s); ** matches the GUID folder dotnet test creates.
+      #                          Without it coverage shows 0%. Works because the test job emits Format=opencover.
+      #   sonar.qualitygate.wait=true   make the "end" step block until Sonar computes the quality gate and exit non-zero
+      #                          if it fails, turning the job red. Without it the job is green once the upload succeeds.
+      #                          Default timeout 300s (sonar.qualitygate.timeout).
       - name: SonarScanner begin
         run: |
           dotnet sonarscanner begin \
@@ -150,8 +179,12 @@ jobs:
             /d:sonar.cs.opencover.reportsPaths="coverage/**/coverage.opencover.xml" \
             /d:sonar.qualitygate.wait=true
 
+      # After "begin", the scanner hooks into MSBuild and observes this compile (Roslyn analyzer results,
+      # source mappings). That's why we build again here; the earlier build job wasn't being observed.
       - name: Build (scanner must observe the build)
         run: dotnet build SonarDemo.sln -c Release
 
+      # Stops the hook, uploads the collected data, and (with wait=true) waits for the quality gate.
+      # The token must be passed again: begin and end are separate processes and "end" doesn't remember it.
       - name: SonarScanner end
         run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN_CLOUD"
