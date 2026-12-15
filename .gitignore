@@ -29,3 +29,6 @@ coverage/
 
 ## Local Claude Code tooling config
 .claude/
+
+#DB
+*.sql
