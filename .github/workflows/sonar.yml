@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Least privilege for the GITHUB_TOKEN: these jobs only need to read the repo.
+permissions:
+  contents: read
+
 jobs:
   # ---------- JOB 1: build ----------
   build:
@@ -21,17 +25,10 @@ jobs:
       - name: Restore
         run: dotnet restore SonarDemo.sln
 
+      # Fast compile check only. Later jobs rebuild from source (the Sonar jobs must, so the
+      # scanner can observe the build), so no build artifacts are passed between jobs.
       - name: Build
         run: dotnet build SonarDemo.sln --no-restore -c Release
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-output
-          path: |
-            **/bin/
-            **/obj/
-          retention-days: 1
 
   # ---------- JOB 2: test + coverage ----------
   test:

@@ -19,14 +19,13 @@ Thumbs.db
 
 ## Personal notes (not for the repo)
 notes/
-SE_docs/
 
 
 ## Coverage
 coverage/
 
-# CI/CD
-deploy/
+## SonarScanner for .NET working folder
+.sonarqube/
 
 ## Local Claude Code tooling config
 .claude/
