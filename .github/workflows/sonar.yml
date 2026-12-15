@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:   # "Run workflow" button in the Actions tab (used to run sonar-server on demand)
 
 # Least privilege for the GITHUB_TOKEN: these jobs only need to read the repo.
 permissions:
@@ -63,6 +64,9 @@ jobs:
   sonar-server:
     runs-on: ubuntu-latest   # GitHub-hosted Linux runner
     needs: test              # wait for the test job (it produces the coverage artifact); runs in parallel with sonar-cloud
+    # Community Build has no PR analysis, and the server is only reachable while the Tailscale Funnel is up
+    # (deploy/Start-SonarQube.ps1 -Funnel). So skip pull requests and run on pushes to main or on demand.
+    if: github.event_name != 'pull_request'
     # Copy secrets into env vars so the shell reads $VAR instead of having the secret pasted into the script text.
     # Safer (no shell injection) and GitHub masks the values in logs.
     env:
