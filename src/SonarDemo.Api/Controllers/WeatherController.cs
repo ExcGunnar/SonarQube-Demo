@@ -51,7 +51,6 @@ public class WeatherController : ControllerBase
     [HttpGet("history/search")]
     public async Task<IActionResult> SearchHistory([FromQuery] string city, CancellationToken cancellationToken)
     {
-        // SONAR-DEMO: intentional S3649/S2077 reachable sink for SQL injection in LookupHistoryRepository.SearchByCityAsync
         var results = await _weatherService.SearchHistoryByCityAsync(city, cancellationToken);
         return Ok(results);
     }
