@@ -8,7 +8,7 @@ namespace SonarDemo.Api.Controllers;
 [ApiController]
 [Route("weather")]
 public class WeatherController : ControllerBase
-{
+{//test diff
     private readonly IWeatherService _weatherService;
 
     public WeatherController(IWeatherService weatherService)
