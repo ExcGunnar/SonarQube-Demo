@@ -27,8 +27,20 @@ coverage/
 ## SonarScanner for .NET working folder
 .sonarqube/
 
-## Local Claude Code tooling config
-.claude/
+## Local secrets
+.env
+.env.*
+!.env.example
+
+## Local Claude Code tooling config (skills are shared so the AI workflow is inspectable)
+.claude/*
+!.claude/skills/
+
+## Rendered VHS demos (regenerate with demos/Render-Tapes.ps1)
+demos/out/
+
+## Verify-Commands reports
+*.verify-report.md
 
 #DB
 *.sql
